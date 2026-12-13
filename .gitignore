@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.local
+.vercel/
+.env
+.env.*
+
+.vercel
+.env*
+
+.vercel
+.env*
