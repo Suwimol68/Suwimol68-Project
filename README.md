@@ -1,26 +1,32 @@
-# Data Mining · โหมดทดลองแบบไม่ใช้ฐานข้อมูล
+# Data Mining — สมัครและเข้าสู่ระบบด้วยอีเมลบน Vercel
 
-## ใช้งานบน Vercel
-แตก ZIP นอกโฟลเดอร์ Git แล้วคัดลอกไฟล์ทั้งหมดจากโฟลเดอร์ที่แตก ZIP ไปทับที่โฟลเดอร์เดิมระดับเดียวกับ package.json เก็บ .git ไว้ หากมีงานที่แก้เองให้สำรองก่อนทับ
+หน้า /#/login ใช้แบบฟอร์มเดิม ไม่มีผู้เยี่ยมชม การยืนยันบัญชีอาศัย Firebase Authentication ไม่ต้องสร้าง Firestore บัญชีทดลองและบัญชี ChatGPT จะไม่ถูกย้ายมา ผู้เรียนต้องสมัครบัญชีใหม่ ใช้รหัสใหม่ที่ไม่ซ้ำกับบริการอื่น
 
-เปิด CMD ในโฟลเดอร์เดิมที่เชื่อมกับ GitHub แล้วรัน
+## 1. ตั้งค่าก่อนเผยแพร่
+1. เข้า https://console.firebase.google.com/ สร้างโปรเจกต์สำหรับเว็บนี้ หรือใช้โปรเจกต์ Firebase ที่คุณดูแลสำหรับแอปนี้
+2. ใน Authentication เลือก Get started หากยังไม่เคยเปิด จากนั้น Sign-in method → Email/Password เปิด Email/Password แล้ว Save ไม่จำเป็นต้องเปิด Email link
+3. ใน Project settings → General → Your apps เพิ่มเว็บด้วยไอคอน </> แล้ว Register app หากยังไม่มีเว็บ ไม่ต้องเปิด Firebase Hosting ใช้ค่า apiKey ใน firebaseConfig ของเว็บนี้ อย่าใช้ไฟล์ service account
+4. เปิด Vercel โปรเจกต์ data-mining-learning-seven → Settings → Environments → Production → Environment Variables → Project → Add Environment Variable เพิ่ม FIREBASE_API_KEY ให้ค่าเป็น apiKey ที่คัดลอกมา ไม่ใส่เครื่องหมายคำพูด บันทึกก่อน push ไม่ต้องใส่ไฟล์ .env ใน Git หากใช้ Preview ให้ตั้งค่าแยกด้วย
+5. หากมีการจำกัด API key ให้รองรับ Identity Toolkit API จากเซิร์ฟเวอร์ Vercel ตรวจการตั้งค่าสิทธิ์และโควตาส่งอีเมลของ Firebase ก่อนเปิดให้ทั้งชั้นเรียน
 
-```bat
-git status
-git add package.json vercel.json README.md src/demo.ts src/account/EmailSignIn.tsx src/account/PasswordSignIn.tsx src/account/LearningSession.tsx src/assessment/Assessment.tsx src/assessment/pretest.ts scripts/test-demo.mjs
+## 2. อัปเดต GitHub ด้วยตัวเอง
+สำรองงานที่แก้เอง แตก ZIP ลงในโฟลเดอร์ Data-Mining ที่มี .git เดิม วาง package.json และ vercel.json ระดับเดียวกัน ห้ามลบ .git
+ใน CMD เข้าโฟลเดอร์ที่ถูกต้อง ตรวจว่า git rev-parse --show-toplevel ลงท้ายด้วย PROJECT/Data-Mining และ git remote -v ชี้ไป Suwimol68/Suwimol68-Project ถ้าไม่ตรงให้หยุด
+
+git add -- README.md package.json vercel.json vite.config.ts scripts/build-worker.mjs scripts/vercel-server.mjs scripts/test-demo.mjs src/account/PasswordSignIn.tsx src/demo.ts src/main.tsx worker/index.ts worker/firebase.ts
 git diff --cached --stat
-git commit -m "Enable local demo accounts and progress"
+git commit -m "Require verified email for lessons"
 git push origin main
-```
 
-ตรวจว่ารายการที่ commit ไม่มีไฟล์ความลับ รอ Vercel แสดง Ready สำหรับ commit ล่าสุด เว็บนี้สร้างแบบ static ด้วย npm run build ส่งออกที่ dist ไม่ต้องตั้งค่า Turso หรือรัน migration ไฟล์ backend เดิมเก็บไว้สำหรับอ้างอิง ไม่ได้ใช้งานในโหมดนี้ หากเคยตั้ง Install Command ให้ใช้ npm ci และอย่าตั้งให้รันสคริปต์ฐานข้อมูล
+คำสั่งนี้สำหรับอัปเดตจาก Data-Mining-Git.zip เวอร์ชันทดลองเดิม ถ้ายังไม่เคยส่งเวอร์ชันทดลอง ให้เพิ่มไฟล์ชุดนี้ก่อน commit ด้วย
+git add -- src/account/EmailSignIn.tsx src/account/LearningSession.tsx src/assessment/Assessment.tsx src/assessment/pretest.ts
 
-## ทดลองบนเครื่อง
-ใช้ Node.js 22.12 ขึ้นไป ติดตั้งด้วย npm ci แล้วรัน npm run dev เปิด URL localhost ที่ปรากฏ หรือรัน npm run build แล้ว npm run preview ห้ามเปิด index.html โดยตรง ทดสอบตรรกะบัญชีด้วย node scripts/test-demo.mjs
+ใช้ Build Command npm run build:vercel ตาม vercel.json ปิดการบังคับ Output Directory เป็น dist หากเคยตั้งค่าไว้ เพราะใช้ Vercel Build Output API ใน .vercel/output รอ Ready ของ commit ใหม่ หากตั้งค่าตัวแปรหลัง deploy ให้ Redeploy
 
-## วิธีทดลอง
-กดสมัครสมาชิก กรอกชื่อสมมติ อีเมลทดลอง เช่น learner@example.com และรหัสทดลองใหม่ 8–128 ตัวอักษร ยืนยันรหัสแล้วสมัคร ระบบจะเข้าใช้งานทันที ออกจากระบบที่หน้าบัญชีแล้วลองเข้าด้วยอีเมลเดิม หรือกดเข้าเรียนแบบทดลองโดยไม่สมัครเพื่อใช้โปรไฟล์ผู้เยี่ยมชมร่วมในเบราว์เซอร์นี้
+## 3. ทดสอบ
+เปิด https://data-mining-learning-seven.vercel.app/#/login เลือกสมัครสมาชิก กรอกชื่อ อีเมลจริง รหัสใหม่ 8–128 ตัวอักษร กดยืนยันผ่านลิงก์จาก Firebase แล้วกลับมาเข้าสู่ระบบ หากหาเมลไม่พบตรวจสแปม หรือเข้าสู่ระบบเพื่อขอส่งอีกครั้ง ลืมรหัสให้กรอกอีเมลแล้วกดลืมรหัสผ่าน
+ทดสอบเปิด /#/lessons/3 ในหน้าต่างส่วนตัวที่ยังไม่ล็อกอิน ต้องปรากฏหน้าล็อกอิน เมื่อเข้าสู่ระบบแล้วจะกลับไปหน้าบทเรียน บัญชีนี้ใช้ได้ข้ามเครื่อง แต่คะแนนและการเรียนเก็บในเบราว์เซอร์แยกตามบัญชี ล้างข้อมูลแล้วสูญหายได้ ไม่เหมาะใช้เป็นหลักฐานสอบจริง ไม่มีระบบรวมคะแนนอาจารย์
+เซสชันหมดอายุประมาณ 58 นาที ให้เข้าสู่ระบบใหม่ บัญชี Firebase แยกจาก ChatGPT เว็บไซต์ไม่รับโอนรหัสผ่านเดิม
+ทดสอบด้วย Node.js 22.12 ขึ้นไป โดยรัน npm ci แล้ว npm run build:vercel แล้ว node scripts/test-demo.mjs การทดสอบจำลอง Firebase ไม่มีการส่งอีเมลจริง npm run dev เปิดเฉพาะส่วนหน้าจึงไม่รองรับล็อกอินจริง
 
-ใช้เบราว์เซอร์ โปรไฟล์ และโดเมนเดิมเพื่อดูคะแนนและความคืบหน้า K-Means ที่บันทึกไว้ คะแนนแบบทดสอบเก็บครั้งแรกแยกตามบัญชี หากต้องการทำใหม่ให้สร้างบัญชีทดลองใหม่ การล้างข้อมูลเว็บไซต์หรือปิดโหมดส่วนตัวอาจลบข้อมูล บัญชีจาก ChatGPT หรือโดเมนอื่นจะไม่ถูกย้ายมา
-
-โหมดนี้ใช้สาธิตเท่านั้น ไม่ใช่ระบบยืนยันตัวตนจริง ข้อมูลในเครื่องแก้ไขได้ วิดีโอและเฉลยอยู่ในไฟล์เว็บ ผู้ใช้เครื่องเดียวกันอาจเข้าถึงข้อมูลได้ ไม่มีการรวมคะแนนข้ามเครื่อง การส่งอีเมลรีเซ็ตรหัส หรือการเข้าสู่ระบบอาจารย์ ห้ามใช้ข้อมูลส่วนตัวหรือรหัสผ่านจริง
+เอกสาร https://firebase.google.com/docs/auth/web/password-auth และ https://firebase.google.com/docs/reference/rest/auth

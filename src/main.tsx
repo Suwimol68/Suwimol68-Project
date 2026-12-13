@@ -8,7 +8,7 @@ import { Home, LearningProgress, Lessons } from './Overview';
 import { Account } from './account/Account';
 import { LearningSaveNotice, LearningSession, useLearningSession } from './account/LearningSession';
 import { accountPath, signInReturnPath } from './account/lessonAccess';
-import { LoginFrame, PasswordDemo, PasswordSignIn } from './account/PasswordSignIn';
+import { LoginFrame, PasswordSignIn } from './account/PasswordSignIn';
 import { Assessment } from './assessment/Assessment';
 import { activityIds, clusteringUnit, routeFromPath } from './model';
 import type { ReadingSection } from './model';
@@ -84,7 +84,6 @@ function App() {
     };
   }, [route.unit, openLesson]);
 
-  if (location.pathname === "/account" && location.search === "?demo") return <PasswordDemo/>;
   if (session.status !== 'ready') {
     return <LoginFrame title="เข้าสู่ระบบ">
       {session.status === 'loading' ? <p role="status">กำลังตรวจสอบการเข้าสู่ระบบ…</p> :
@@ -94,6 +93,7 @@ function App() {
         </div>}
     </LoginFrame>;
   }
+  if(session.viewer && (location.pathname==='/'||location.pathname==='/login'))return <Navigate replace to="/home"/>;
   if (location.pathname === '/' || location.pathname === '/login') {
     return <PasswordSignIn emailSignIn={session.emailSignIn && session.viewer?.method !== 'chatgpt'}
       googleSignIn={session.googleSignIn} chatGptSignIn={session.chatGptSignIn ?? true}

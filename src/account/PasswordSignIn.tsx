@@ -7,6 +7,9 @@ import { signInPath } from './LearningSession';
 import { MIN_PASSWORD_LENGTH } from './learningTypes';
 
 const errors: Record<string, string> = {
+  unverified:'กรุณากดลิงก์ยืนยันในอีเมลก่อนเข้าสู่ระบบ หากไม่พบให้ตรวจโฟลเดอร์สแปม หรือกดส่งอีกครั้ง',
+  not_configured:'ผู้ดูแลยังไม่ได้ตั้งค่า Firebase Authentication ใน Vercel',
+  unavailable:'บริการบัญชีไม่พร้อมใช้งาน กรุณาลองอีกครั้งหรือติดต่อผู้ดูแล',
   verified_email_required: 'กรุณายืนยันตัวตนผ่านลิงก์ในอีเมลอีกครั้ง',
   no_password_account: 'ไม่พบบัญชีที่สมัครด้วยรหัสผ่านสำหรับอีเมลนี้ กรุณาใช้วิธีเข้าสู่ระบบเดิม',
   invalid_credentials: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
@@ -18,23 +21,6 @@ const errors: Record<string, string> = {
   password_try_later: 'ลองหลายครั้งเกินไป กรุณารอ 10 นาทีแล้วลองใหม่',
   verified_instructor_required: 'กรุณาเข้าผ่าน ChatGPT ด้วยบัญชีอาจารย์ก่อนตั้งรหัสผ่าน',
 };
-
-const googleFeedback: Record<string, string> = {
-  unavailable: 'ยังไม่ได้เชื่อมการเข้าสู่ระบบด้วย Google',
-  cancelled: 'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว',
-  failed: 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองอีกครั้ง',
-};
-
-async function passwordAction(action: 'login' | 'register' | 'instructor' | 'reset', body: object) {
-  const response = await demoRequest(`/api/auth/password/${action}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (response.ok) return '';
-  const data = await response.json().catch(() => null);
-  return (typeof data?.error === 'string' && errors[data.error]) || 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง';
-}
 
 export function LoginFrame({ title, children }: { title: string; children: ReactNode }) {
   return <main className="login-page" aria-labelledby="login-title">
@@ -81,31 +67,41 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState(() => googleFeedback[googleError ?? ''] ?? '');
-  const googleStart = '/api/auth/google/start' + (returnTo ? `?${new URLSearchParams({ returnTo })}` : '');
+  const [feedback,setFeedback]=useState('');
+  const [notice,setNotice]=useState('');
+  const [pending,setPending]=useState(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (creating && password !== confirmation) { setFeedback('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); return; }
-    setFeedback('');
+  async function send(action:'register'|'login'|'resend'|'forgot'){
+    setFeedback(''); setNotice('');
+    if(!email.trim()){setFeedback('กรอกอีเมลก่อน');return;}
+    if(action==='resend'&&!password){setFeedback('กรอกรหัสผ่านเพื่อขออีเมลยืนยันอีกครั้ง');return;}
+    if(action==='register'&&password!==confirmation){setFeedback('รหัสผ่านทั้งสองช่องไม่ตรงกัน');return;}
     setBusy(true);
-    try {
-      const message = await passwordAction(creating ? 'register' : 'login', { email, password, name });
-      if (message) setFeedback(message);
-      else {
-        window.history.replaceState(null, '', '#' + (returnTo || '/home'));
-        window.location.reload();
+    try{
+      const response=await fetch('/api/auth/password/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(action==='forgot'?{email}:{email,password,name})});
+      const data=await response.json();
+      if(!response.ok){
+        setFeedback(errors[data.error]||errors.unavailable);
+        if(data.error==='unverified')setPending(true);
+        return;
       }
-    } catch {
-      setFeedback('บันทึกไม่ได้ กรุณาเปิดผ่าน HTTPS หรือ localhost และอนุญาตให้เบราว์เซอร์เก็บข้อมูล');
-    } finally {
-      setBusy(false);
-    }
+      if(data.signedIn){
+        window.history.replaceState(null,'','#'+(returnTo||'/home'));
+        window.location.reload();return;
+      }
+      setNotice(action==='forgot'?'หากมีบัญชีนี้ ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลของคุณ':
+        'ส่งลิงก์ยืนยันไปที่ '+email+' แล้ว กรุณาเปิดอีเมล กดยืนยัน แล้วกลับมาเข้าสู่ระบบที่หน้านี้');
+      setCreating(false); setPending(action!=='forgot'); setPassword(''); setConfirmation('');
+    }catch{setFeedback('เชื่อมต่อไม่ได้ กรุณาลองใหม่');}
+    finally{setBusy(false);}
   }
-
+  function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();void send(creating?'register':'login');
+  }
   const title = creating ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
   return <LoginFrame title={title}>
-    <p className="login-note" style={{background:'#f2eeff',padding:12,borderRadius:12,marginBottom:14,color:'#493670'}}>โหมดทดลอง · ใช้ชื่อและอีเมลสมมติ เช่น learner@example.com และรหัสทดลองเท่านั้น บัญชีและคะแนนอยู่ในเบราว์เซอร์นี้</p>
+    <p className="login-note" style={{background:'#f2eeff',padding:12,borderRadius:12,marginBottom:14,color:'#493670'}}>{creating?'ใช้อีเมลที่เปิดอ่านได้ ระบบจะส่งลิงก์ยืนยันให้ก่อนเข้าเรียน':'เข้าสู่ระบบด้วยอีเมลที่ยืนยันแล้วเพื่อเปิดบทเรียน'}</p>
     <form className="login-form" onSubmit={submit} aria-label={title}>
       {creating && <label className="login-field">ชื่อและนามสกุล
         <input autoComplete="name" required maxLength={100} value={name} disabled={busy} onChange={event => setName(event.target.value)}/>
@@ -117,83 +113,21 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
       <PasswordField key={title} label="รหัสผ่าน" value={password} onChange={setPassword} creating={creating} disabled={busy}/>
       {creating && <>
         <PasswordField label="ยืนยันรหัสผ่าน" value={confirmation} onChange={setConfirmation} creating disabled={busy}/>
-        <p className="login-note">ใช้รหัสผ่านอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร อย่าใช้รหัสผ่านจริง</p>
+        <p className="login-note">ใช้รหัสผ่านอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร และใช้รหัสที่ไม่ซ้ำกับบริการอื่น</p>
       </>}
+      {notice && <p className="login-note" role="status">{notice}</p>}
       {feedback && <p className="login-error" role="alert">{feedback}</p>}
       <button className="button primary login-submit" type="submit" disabled={busy}>{busy ? 'กำลังดำเนินการ…' : title}</button>
     </form>
-    {!creating && <details className="login-alternatives">
-      <summary>ลืมรหัสผ่าน?</summary>
-      <p className="login-note">กดรูปตาเพื่อดูรหัสที่กรอกหรือที่เบราว์เซอร์กรอกให้</p>
-      {emailSignIn ? <>
-        <p>ผู้เรียนที่สมัครด้วยรหัสผ่าน ให้ขอลิงก์ด้วยอีเมลเดิม เปิดลิงก์แล้วกดยืนยัน จากนั้นเลือก “ตั้งรหัสผ่านใหม่” ในหน้าบัญชี</p>
-        <EmailSignIn key={email} enabled returnTo={null} initialEmail={email}/>
-      </> : <p>โหมดทดลองไม่ส่งอีเมล หากลืมรหัสให้สมัครบัญชีทดลองใหม่</p>}
-      {chatGptSignIn && <p>อาจารย์สามารถเข้าผ่าน ChatGPT แล้วตั้งรหัสผ่านในหน้าบัญชี</p>}
-    </details>}
+    {!creating && <div className="login-switch">
+      <button type="button" disabled={busy} onClick={()=>send('forgot')}>ลืมรหัสผ่าน?</button>
+      {pending && <p><button type="button" disabled={busy} onClick={()=>send('resend')}>ส่งอีเมลยืนยันอีกครั้ง</button></p>}
+    </div>}
     <p className="login-switch">
       {creating ? 'มีบัญชีแล้ว' : 'ยังไม่มีบัญชี'} <button type="button" disabled={busy} onClick={() => {
-        setCreating(!creating); setPassword(''); setConfirmation(''); setFeedback('');
+        setNotice('');setPending(false);setCreating(!creating); setPassword(''); setConfirmation(''); setFeedback('');
       }}>{creating ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button>
     </p>
-    {!creating && <div className="login-alternatives">
-      {googleSignIn
-        ? <a className="button secondary login-google" href={googleStart} target="_top">เข้าสู่ระบบด้วย Google</a>
-        : <button type="button" className="button secondary" disabled={busy} onClick={async()=>{
-            try {
-              await demoRequest('/demo/guest');
-              window.history.replaceState(null,'','#'+(returnTo||'/home'));
-              window.location.reload();
-            } catch { setFeedback('กรุณาอนุญาตให้เบราว์เซอร์เก็บข้อมูล'); }
-          }}>เข้าเรียนแบบทดลองโดยไม่สมัคร</button>}
-      {currentName ? <a className="button secondary" href="#/home">เข้าเรียนต่อในชื่อ {currentName}</a> : chatGptSignIn && <a href={signInPath(returnTo ?? '/home')} target="_top"><LogIn size={16} aria-hidden="true"/> เข้าสู่ระบบด้วย ChatGPT</a>}
-      {emailSignIn && <details><summary>ใช้ลิงก์เข้าสู่ระบบทางอีเมล</summary><EmailSignIn enabled returnTo={returnTo}/></details>}
-    </div>}
   </LoginFrame>;
 }
-
-export function AccountPassword({ reset = false }: { reset?: boolean }) {
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ message: string; success?: boolean }>();
-  return <details className="panel account-panel instructor-password">
-    <summary>{reset ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่านสำหรับบัญชีอาจารย์'}</summary>
-    <form className="login-form" onSubmit={async event => {
-      event.preventDefault();
-      if (password !== confirmation) { setFeedback({ message: 'รหัสผ่านทั้งสองช่องไม่ตรงกัน' }); return; }
-      setBusy(true);
-      setFeedback(undefined);
-      try {
-        const message = await passwordAction(reset ? 'reset' : 'instructor', { password });
-        setFeedback({ message: message || (reset ? 'บันทึกแล้ว กรุณาออกจากระบบแล้วเข้าสู่ระบบด้วยรหัสใหม่เพื่อดูผลการเรียนเดิม' : 'บันทึกรหัสผ่านอาจารย์แล้ว'), success: !message });
-        if (!message) { setPassword(''); setConfirmation(''); }
-      } catch {
-        setFeedback({ message: 'บันทึกไม่ได้ กรุณาเปิดผ่าน HTTPS หรือ localhost และอนุญาตให้เบราว์เซอร์เก็บข้อมูล' });
-      } finally {
-        setBusy(false);
-      }
-    }}>
-      <PasswordField label="รหัสผ่านใหม่" value={password} onChange={setPassword} creating disabled={busy}/>
-      <PasswordField label="ยืนยันรหัสผ่านใหม่" value={confirmation} onChange={setConfirmation} creating disabled={busy}/>
-      <p className="login-note">ใช้รหัสผ่านอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร</p>
-      {feedback && <p role={feedback.success ? 'status' : 'alert'}>{feedback.message}</p>}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึกรหัสผ่าน'}</button>
-    </form>
-  </details>;
-}
-
-export function PasswordDemo() {
-  const [value, edit] = useState('Mining2026!')
-  return <LoginFrame title="ทดลองดูรหัสผ่าน">
-    <div className="login-form">
-      <p>กด “ดูรหัส” เพื่อดูตัวอย่าง แล้วกด “ซ่อน” เพื่อปิดอีกครั้ง</p>
-      <PasswordField label="รหัสผ่านตัวอย่าง" value={value} onChange={edit} creating disabled={false}/>
-      <p className="login-note">ใช้รหัสสมมติเท่านั้น หน้านี้ไม่ส่งรหัสไปยังเซิร์ฟเวอร์</p>
-      <details className="login-alternatives"><summary>ลืมรหัสผ่าน?</summary>
-        <p>ปุ่มดูรหัสแสดงเฉพาะข้อความในช่องนี้ หากลืมรหัสเดิม ให้ขอลิงก์ตั้งรหัสใหม่ทางอีเมลจากหน้าเข้าสู่ระบบเมื่อผู้ดูแลเปิดบริการส่งอีเมลแล้ว</p>
-      </details>
-      <a className="button primary" href="#/home">เปิดบทเรียน Data Mining</a>
-    </div>
-  </LoginFrame>
-}
+export function AccountPassword(_: {reset?:boolean}){return null;}

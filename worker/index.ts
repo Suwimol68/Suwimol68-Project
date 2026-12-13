@@ -1,11 +1,5 @@
-import { learningApi, readIdentity } from './learning';
-import type { LearningEnv } from './learning';
-import { emailAuthApi } from './emailAuth';
-import { passwordAuthApi } from './passwordAuth';
-import { googleAuthApi } from './googleAuth';
+import { auth, viewer } from './firebase';
 import { error as apiError } from './http';
-import { assessmentApi } from './assessment';
-
 declare const siteFiles: Record<string, { type: string; base64: string; requiresSignIn: boolean }>;
 
 function decode(base64: string) {
@@ -36,26 +30,9 @@ function videoResponse(request: Request, base64: string, headers: Headers) {
 }
 
 export default {
-  async fetch(request: Request, env: LearningEnv) {
+  async fetch(request: Request, env: {FIREBASE_API_KEY:string}) {
     const { pathname } = new URL(request.url);
-    const emailAuth = pathname.startsWith('/api/auth/email/');
-    const passwordAuth = pathname.startsWith('/api/auth/password/');
-    const googleAuth = pathname.startsWith('/api/auth/google/');
-    const assessment = /^\/api\/assessment\/(clustering|kmeans|agglomerative)\/(pre|post)$/.test(pathname);
-    if (emailAuth || passwordAuth || googleAuth || assessment || pathname.startsWith('/api/learning/')) {
-      try {
-        if (emailAuth) return await emailAuthApi(request, env, pathname);
-        if (passwordAuth) return await passwordAuthApi(request, env, pathname);
-        if (googleAuth) return await googleAuthApi(request, env, pathname);
-        if (assessment) return await assessmentApi(request, env, pathname);
-        return await learningApi(request, env, pathname);
-      }
-      catch (error) {
-        console.error('Site API failed:', error instanceof Error ? error.name : 'UnknownError');
-        return apiError(503, 'temporarily_unavailable');
-      }
-    }
-
+    if(pathname.startsWith('/api/'))return auth(request,env.FIREBASE_API_KEY,pathname);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405 });
     }
@@ -64,7 +41,7 @@ export default {
     if (!file) return new Response('Not found', { status: 404 });
     if (file.requiresSignIn) {
       try {
-        if (!await readIdentity(request, env)) return apiError(401, 'sign_in_required');
+        if (!await viewer(request,env.FIREBASE_API_KEY)) return apiError(401, 'sign_in_required');
       } catch {
         return apiError(503, 'temporarily_unavailable');
       }

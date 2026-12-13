@@ -1,39 +1,39 @@
 import assert from 'node:assert/strict';
-import {build} from 'esbuild';
-import {randomUUID} from 'node:crypto';
-const result=await build({entryPoints:['src/demo.ts'],bundle:true,write:false,format:'esm'});
-const {demoRequest}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
-function storage(){
- const data=new Map();
- return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),data};
+import {readdirSync} from 'node:fs';
+import worker from '../.vercel/output/functions/site.func/worker.mjs';
+const base='https://test.example';
+let verified=false;
+const sent=[];
+globalThis.fetch=async (url,init)=>{
+ const data=JSON.parse(init.body);
+ const action=url.split('accounts:')[1].split('?')[0];
+ if(action==='lookup') return Response.json({users:[{localId:'student',email:'test@example.com',emailVerified:verified}]});
+ if(action==='sendOobCode')sent.push(data.requestType);
+ if(action==='signInWithPassword' && data.password==='incorrect')return Response.json({error:{message:'INVALID_LOGIN_CREDENTIALS'}},{status:400});
+ return Response.json({idToken:'mock-token'});
+};
+const call=(path,body,cookie='')=>worker.fetch(new Request(base+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Origin:base,Cookie:cookie},body:body?JSON.stringify(body):undefined}),{FIREBASE_API_KEY:'test'});
+const password='/api/auth/password/';
+const user={name:'Demo',email:'test@example.com',password:'mock-only'};
+const reg=await call(password+'register',user);
+assert.equal(reg.status,200);assert(!reg.headers.has('set-cookie'));
+assert.equal((await call(password+'login',user)).status,403);
+await call(password+'resend',user);
+await call(password+'forgot',{email:user.email});
+assert.deepEqual(sent,['VERIFY_EMAIL','VERIFY_EMAIL','PASSWORD_RESET']);
+verified=true;
+assert.equal((await call(password+'login',{...user,password:'incorrect'})).status,401);
+const login=await call(password+'login',user);
+const cookie=login.headers.get('set-cookie');
+assert.match(cookie,/HttpOnly/);
+const session='/api/learning/session';
+assert.equal((await (await call(session)).json()).viewer,null);
+assert.equal((await (await call(session,null,cookie)).json()).viewer.id,'student');
+const files=readdirSync('.client.local/assets').filter(n=>n.endsWith('.mp4')||/^email-Lesson-.*js$/.test(n));
+assert.equal(files.length,3);
+for(const f of files){
+ assert.equal((await call('/assets/'+f)).status,401);
+ assert.equal((await call('/assets/'+f,null,cookie)).status,200);
 }
-for(const key of ['localStorage','sessionStorage']) Object.defineProperty(globalThis,key,{value:storage(),configurable:true});
-async function call(path,body,status=200){
- const response=await demoRequest(path,body?{method:'POST',body:JSON.stringify(body)}:{});
- assert.equal(response.status,status);
- return response.json();
-}
-const credentials={name:'Demo',email:'test@example.com',password:randomUUID()};
-const register='/api/auth/password/register', login='/api/auth/password/login', session='/api/learning/session', me='/api/learning/me';
-await call(register,credentials);
-const learnerId=(await call(session)).viewer.id;
-await call(register,credentials,400);
-await call('/api/learning/events',{learnerId,events:[{type:'answer',question:0,choice:0},{type:'video',seconds:[1,1,2],ended:false},{type:'visit',section:'video'}]});
-const quiz='/api/assessment/kmeans/post';
-const {result:score}=await call(quiz,{answers:Array(16).fill(0)});
-assert.equal(score.score,4);
-await call('/api/auth/email/sign-out',{});
-assert.equal((await call(session)).viewer,null);
-await call(login,{...credentials,password:'different'},400);
-await call('/demo/guest');
-assert.equal((await call(me)).progress,null);
-await call(register,{...credentials,email:'second@example.com'});
-assert.equal((await call(quiz)).result,null);
-sessionStorage.data.clear();
-await call(login,credentials);
-assert.equal((await call(session)).viewer.id,learnerId);
-assert.equal((await call(me)).progress.watched,2);
-assert.equal((await call(me)).progress.score,1);
-assert.deepEqual((await call(quiz)).result,score);
-assert(![...localStorage.data.values()].join('').includes(credentials.password));
-console.log('Demo tests passed');
+assert.match((await call('/api/auth/email/sign-out',{},cookie)).headers.get('set-cookie'),/Max-Age=0/);
+console.log('Passed: verification, login, resend, reset, session, gated lessons and videos, sign-out (mock Firebase)');

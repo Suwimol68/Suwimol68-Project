@@ -51,5 +51,3 @@ await build({
   target: 'es2022',
   banner: { js: `const siteFiles = ${JSON.stringify(files)};` },
 });
-await mkdir('dist/.openai', { recursive: true });
-await copyFile('.openai/hosting.json', 'dist/.openai/hosting.json');

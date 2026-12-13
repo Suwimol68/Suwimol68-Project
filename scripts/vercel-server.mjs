@@ -1,60 +1,7 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createClient } from '@libsql/client/web';
 import worker from './worker.mjs';
-
-function database({ DMI_D1_ACCOUNT_ID: account, DMI_D1_DATABASE_ID: databaseId, DMI_D1_API_TOKEN: token }) {
-  function prepare(sql, params = []) {
-    const query = { sql, params };
-    return {
-      query,
-      bind: (...values) => prepare(sql, values.map(String)),
-      async first() { return (await this.all()).results[0] ?? null; },
-      async all() { return (await batch([this]))[0]; },
-    };
-  }
-
-  async function batch(statements) {
-    if (!account || !databaseId || !token) throw new Error('D1 is not configured');
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/d1/database/${encodeURIComponent(databaseId)}/query`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ batch: statements.map(statement => statement.query) }),
-      },
-    );
-    const body = await response.json();
-    if (!response.ok || !body.success || body.result?.length !== statements.length ||
-        body.result.some(result => !result.success)) throw new Error('D1 query failed');
-    return body.result.map(result => ({ results: result.results ?? [] }));
-  }
-  return { prepare, batch };
-}
-
-export function tursoDatabase(client) {
-  function prepare(sql, args = []) {
-    const query = { sql, args };
-    return {
-      query,
-      bind: (...values) => prepare(sql, values),
-      async first() { return (await this.all()).results[0] ?? null; },
-      async all() { return { results: (await client.execute(query)).rows }; },
-    };
-  }
-  return {
-    prepare,
-    async batch(statements) {
-      const results = await client.batch(statements.map(statement => statement.query), 'write');
-      return results.map(result => ({ results: result.rows }));
-    },
-  };
-}
-
-const { TURSO_DATABASE_URL: url, TURSO_AUTH_TOKEN: authToken } = process.env;
-const db = url && authToken ? tursoDatabase(createClient({ url, authToken })) : database(process.env);
-const env = { ...process.env, disableChatGptSignIn: true, DB: db };
-
+const env={FIREBASE_API_KEY:process.env.FIREBASE_API_KEY?.trim()||''};
 export default async function handler(incoming, outgoing) {
   const headers = new Headers(incoming.headers);
   for (const name of [...headers.keys()]) {
