@@ -7,10 +7,9 @@ export default defineConfig({
     manifest: true,
     rollupOptions: {
       output: {
-        chunkFileNames: 'assets/email-[name]-[hash].js',
         // Give now-protected videos a new URL so browsers fetch them under the new policy.
         assetFileNames: asset => asset.names.some(name => /\.(mp4|webm)$/.test(name))
-          ? 'assets/email-lesson-[name]-[hash][extname]'
+          ? 'assets/lesson-[name]-[hash][extname]'
           : 'assets/[name]-[hash][extname]',
       },
     },

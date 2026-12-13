@@ -93,7 +93,6 @@ function App() {
         </div>}
     </LoginFrame>;
   }
-  if(session.viewer && (location.pathname==='/'||location.pathname==='/login'))return <Navigate replace to="/home"/>;
   if (location.pathname === '/' || location.pathname === '/login') {
     return <PasswordSignIn emailSignIn={session.emailSignIn && session.viewer?.method !== 'chatgpt'}
       googleSignIn={session.googleSignIn} chatGptSignIn={session.chatGptSignIn ?? true}

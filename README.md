@@ -1,32 +1,13 @@
-# Data Mining — สมัครและเข้าสู่ระบบด้วยอีเมลบน Vercel
+# Data Mining — บัญชีในเบราว์เซอร์
 
-หน้า /#/login ใช้แบบฟอร์มเดิม ไม่มีผู้เยี่ยมชม การยืนยันบัญชีอาศัย Firebase Authentication ไม่ต้องสร้าง Firestore บัญชีทดลองและบัญชี ChatGPT จะไม่ถูกย้ายมา ผู้เรียนต้องสมัครบัญชีใหม่ ใช้รหัสใหม่ที่ไม่ซ้ำกับบริการอื่น
+ใช้สำหรับสาธิตการสมัครด้วยชื่อ อีเมล และรหัสผ่านก่อนเข้าเรียน ไม่มีปุ่มผู้เยี่ยมชม ไม่มีการยืนยันความเป็นเจ้าของอีเมล ไม่มีบริการกู้รหัสผ่าน และไม่ต้องใช้ Firebase หรือฐานข้อมูล
 
-## 1. ตั้งค่าก่อนเผยแพร่
-1. เข้า https://console.firebase.google.com/ สร้างโปรเจกต์สำหรับเว็บนี้ หรือใช้โปรเจกต์ Firebase ที่คุณดูแลสำหรับแอปนี้
-2. ใน Authentication เลือก Get started หากยังไม่เคยเปิด จากนั้น Sign-in method → Email/Password เปิด Email/Password แล้ว Save ไม่จำเป็นต้องเปิด Email link
-3. ใน Project settings → General → Your apps เพิ่มเว็บด้วยไอคอน </> แล้ว Register app หากยังไม่มีเว็บ ไม่ต้องเปิด Firebase Hosting ใช้ค่า apiKey ใน firebaseConfig ของเว็บนี้ อย่าใช้ไฟล์ service account
-4. เปิด Vercel โปรเจกต์ data-mining-learning-seven → Settings → Environments → Production → Environment Variables → Project → Add Environment Variable เพิ่ม FIREBASE_API_KEY ให้ค่าเป็น apiKey ที่คัดลอกมา ไม่ใส่เครื่องหมายคำพูด บันทึกก่อน push ไม่ต้องใส่ไฟล์ .env ใน Git หากใช้ Preview ให้ตั้งค่าแยกด้วย
-5. หากมีการจำกัด API key ให้รองรับ Identity Toolkit API จากเซิร์ฟเวอร์ Vercel ตรวจการตั้งค่าสิทธิ์และโควตาส่งอีเมลของ Firebase ก่อนเปิดให้ทั้งชั้นเรียน
+สมัครใหม่ในเบราว์เซอร์ที่ต้องการใช้งาน ใช้รหัสเฉพาะสำหรับเว็บนี้ อย่าใช้รหัสเดียวกับอีเมลหรือบริการอื่น บัญชีและคะแนนอยู่ในเบราว์เซอร์และโดเมนเดิม ล้างข้อมูลเว็บไซต์แล้วข้อมูลจะหาย บัญชีจาก ChatGPT และ Firebase ไม่ได้ย้ายมาด้วย
 
-## 2. อัปเดต GitHub ด้วยตัวเอง
-สำรองงานที่แก้เอง แตก ZIP ลงในโฟลเดอร์ Data-Mining ที่มี .git เดิม วาง package.json และ vercel.json ระดับเดียวกัน ห้ามลบ .git
-ใน CMD เข้าโฟลเดอร์ที่ถูกต้อง ตรวจว่า git rev-parse --show-toplevel ลงท้ายด้วย PROJECT/Data-Mining และ git remote -v ชี้ไป Suwimol68/Suwimol68-Project ถ้าไม่ตรงให้หยุด
+การล็อกอินควบคุมการแสดงผลหน้าเว็บเท่านั้น ไฟล์บทเรียนยังเป็นไฟล์สาธารณะ ผู้ใช้เครื่องเดียวกันอาจอ่านหรือเปลี่ยนข้อมูลได้ จึงไม่ควรใช้เก็บข้อมูลอ่อนไหวหรือเป็นหลักฐานคะแนนสอบจริง
 
-git add -- README.md package.json vercel.json vite.config.ts scripts/build-worker.mjs scripts/vercel-server.mjs scripts/test-demo.mjs src/account/PasswordSignIn.tsx src/demo.ts src/main.tsx worker/index.ts worker/firebase.ts
-git diff --cached --stat
-git commit -m "Require verified email for lessons"
-git push origin main
+## อัปเดต
+แตกไฟล์ลงในโฟลเดอร์ Git เดิมที่มี package.json โดยเก็บ .git ไว้ ตรวจสอบ git status แล้ว commit และ push ไปยัง main ใช้ Vercel Build Command npm run build และ Output Directory dist ตาม vercel.json ไม่ต้องเพิ่ม Environment Variables หากเคยตั้งค่าบังคับให้ใช้คำสั่งอื่นให้ปิด Override
 
-คำสั่งนี้สำหรับอัปเดตจาก Data-Mining-Git.zip เวอร์ชันทดลองเดิม ถ้ายังไม่เคยส่งเวอร์ชันทดลอง ให้เพิ่มไฟล์ชุดนี้ก่อน commit ด้วย
-git add -- src/account/EmailSignIn.tsx src/account/LearningSession.tsx src/assessment/Assessment.tsx src/assessment/pretest.ts
-
-ใช้ Build Command npm run build:vercel ตาม vercel.json ปิดการบังคับ Output Directory เป็น dist หากเคยตั้งค่าไว้ เพราะใช้ Vercel Build Output API ใน .vercel/output รอ Ready ของ commit ใหม่ หากตั้งค่าตัวแปรหลัง deploy ให้ Redeploy
-
-## 3. ทดสอบ
-เปิด https://data-mining-learning-seven.vercel.app/#/login เลือกสมัครสมาชิก กรอกชื่อ อีเมลจริง รหัสใหม่ 8–128 ตัวอักษร กดยืนยันผ่านลิงก์จาก Firebase แล้วกลับมาเข้าสู่ระบบ หากหาเมลไม่พบตรวจสแปม หรือเข้าสู่ระบบเพื่อขอส่งอีกครั้ง ลืมรหัสให้กรอกอีเมลแล้วกดลืมรหัสผ่าน
-ทดสอบเปิด /#/lessons/3 ในหน้าต่างส่วนตัวที่ยังไม่ล็อกอิน ต้องปรากฏหน้าล็อกอิน เมื่อเข้าสู่ระบบแล้วจะกลับไปหน้าบทเรียน บัญชีนี้ใช้ได้ข้ามเครื่อง แต่คะแนนและการเรียนเก็บในเบราว์เซอร์แยกตามบัญชี ล้างข้อมูลแล้วสูญหายได้ ไม่เหมาะใช้เป็นหลักฐานสอบจริง ไม่มีระบบรวมคะแนนอาจารย์
-เซสชันหมดอายุประมาณ 58 นาที ให้เข้าสู่ระบบใหม่ บัญชี Firebase แยกจาก ChatGPT เว็บไซต์ไม่รับโอนรหัสผ่านเดิม
-ทดสอบด้วย Node.js 22.12 ขึ้นไป โดยรัน npm ci แล้ว npm run build:vercel แล้ว node scripts/test-demo.mjs การทดสอบจำลอง Firebase ไม่มีการส่งอีเมลจริง npm run dev เปิดเฉพาะส่วนหน้าจึงไม่รองรับล็อกอินจริง
-
-เอกสาร https://firebase.google.com/docs/auth/web/password-auth และ https://firebase.google.com/docs/reference/rest/auth
+## ทดสอบบนเครื่อง
+ใช้ Node.js 22.12 ขึ้นไป รัน npm ci แล้ว npm run dev เปิดลิงก์ localhost ที่ปรากฏ หากต้องการตรวจการสมัครและเข้าสู่ระบบ รัน node scripts/test-demo.mjs
