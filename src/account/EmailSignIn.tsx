@@ -1,3 +1,4 @@
+import { demoRequest } from '../demo';
 import { useId, useState } from 'react';
 import { LogIn, LogOut, Mail } from 'lucide-react';
 import { signOutPath } from './LearningSession';
@@ -13,7 +14,7 @@ const messages: Record<string, string> = {
 };
 
 async function emailAction(action: 'request' | 'redeem' | 'sign-out', body: object) {
-  const response = await fetch(`/api/auth/email/${action}`, {
+  const response = await demoRequest(`/api/auth/email/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

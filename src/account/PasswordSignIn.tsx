@@ -1,3 +1,4 @@
+import { demoRequest } from '../demo';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Database, Eye, EyeOff, LogIn } from 'lucide-react';
@@ -25,7 +26,7 @@ const googleFeedback: Record<string, string> = {
 };
 
 async function passwordAction(action: 'login' | 'register' | 'instructor' | 'reset', body: object) {
-  const response = await fetch(`/api/auth/password/${action}`, {
+  const response = await demoRequest(`/api/auth/password/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -96,7 +97,7 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
         window.location.reload();
       }
     } catch {
-      setFeedback('เชื่อมต่อไม่ได้ กรุณาลองใหม่');
+      setFeedback('บันทึกไม่ได้ กรุณาเปิดผ่าน HTTPS หรือ localhost และอนุญาตให้เบราว์เซอร์เก็บข้อมูล');
     } finally {
       setBusy(false);
     }
@@ -104,18 +105,19 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
 
   const title = creating ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
   return <LoginFrame title={title}>
+    <p className="login-note" style={{background:'#f2eeff',padding:12,borderRadius:12,marginBottom:14,color:'#493670'}}>โหมดทดลอง · ใช้ชื่อและอีเมลสมมติ เช่น learner@example.com และรหัสทดลองเท่านั้น บัญชีและคะแนนอยู่ในเบราว์เซอร์นี้</p>
     <form className="login-form" onSubmit={submit} aria-label={title}>
       {creating && <label className="login-field">ชื่อและนามสกุล
         <input autoComplete="name" required maxLength={100} value={name} disabled={busy} onChange={event => setName(event.target.value)}/>
       </label>}
       <label className="login-field">อีเมล
-        <input type="email" placeholder="you@gmail.com" autoComplete="username" required maxLength={254}
+        <input type="email" placeholder="learner@example.com" autoComplete="username" required maxLength={254}
           value={email} disabled={busy} onChange={event => setEmail(event.target.value)}/>
       </label>
       <PasswordField key={title} label="รหัสผ่าน" value={password} onChange={setPassword} creating={creating} disabled={busy}/>
       {creating && <>
         <PasswordField label="ยืนยันรหัสผ่าน" value={confirmation} onChange={setConfirmation} creating disabled={busy}/>
-        <p className="login-note">ใช้รหัสผ่านอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร เมื่อเปิดบทเรียน ระบบจะบันทึกชื่อ อีเมล และผลการเรียนให้อาจารย์ดูได้</p>
+        <p className="login-note">ใช้รหัสผ่านอย่างน้อย {MIN_PASSWORD_LENGTH} ตัวอักษร อย่าใช้รหัสผ่านจริง</p>
       </>}
       {feedback && <p className="login-error" role="alert">{feedback}</p>}
       <button className="button primary login-submit" type="submit" disabled={busy}>{busy ? 'กำลังดำเนินการ…' : title}</button>
@@ -126,7 +128,7 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
       {emailSignIn ? <>
         <p>ผู้เรียนที่สมัครด้วยรหัสผ่าน ให้ขอลิงก์ด้วยอีเมลเดิม เปิดลิงก์แล้วกดยืนยัน จากนั้นเลือก “ตั้งรหัสผ่านใหม่” ในหน้าบัญชี</p>
         <EmailSignIn key={email} enabled returnTo={null} initialEmail={email}/>
-      </> : <p>ระบบส่งลิงก์ยังไม่เปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ</p>}
+      </> : <p>โหมดทดลองไม่ส่งอีเมล หากลืมรหัสให้สมัครบัญชีทดลองใหม่</p>}
       {chatGptSignIn && <p>อาจารย์สามารถเข้าผ่าน ChatGPT แล้วตั้งรหัสผ่านในหน้าบัญชี</p>}
     </details>}
     <p className="login-switch">
@@ -137,7 +139,13 @@ export function PasswordSignIn({ currentName, emailSignIn, googleSignIn, chatGpt
     {!creating && <div className="login-alternatives">
       {googleSignIn
         ? <a className="button secondary login-google" href={googleStart} target="_top">เข้าสู่ระบบด้วย Google</a>
-        : <span className="login-google-pending">Google · รอเปิดใช้งาน</span>}
+        : <button type="button" className="button secondary" disabled={busy} onClick={async()=>{
+            try {
+              await demoRequest('/demo/guest');
+              window.history.replaceState(null,'','#'+(returnTo||'/home'));
+              window.location.reload();
+            } catch { setFeedback('กรุณาอนุญาตให้เบราว์เซอร์เก็บข้อมูล'); }
+          }}>เข้าเรียนแบบทดลองโดยไม่สมัคร</button>}
       {currentName ? <a className="button secondary" href="#/home">เข้าเรียนต่อในชื่อ {currentName}</a> : chatGptSignIn && <a href={signInPath(returnTo ?? '/home')} target="_top"><LogIn size={16} aria-hidden="true"/> เข้าสู่ระบบด้วย ChatGPT</a>}
       {emailSignIn && <details><summary>ใช้ลิงก์เข้าสู่ระบบทางอีเมล</summary><EmailSignIn enabled returnTo={returnTo}/></details>}
     </div>}
@@ -161,7 +169,7 @@ export function AccountPassword({ reset = false }: { reset?: boolean }) {
         setFeedback({ message: message || (reset ? 'บันทึกแล้ว กรุณาออกจากระบบแล้วเข้าสู่ระบบด้วยรหัสใหม่เพื่อดูผลการเรียนเดิม' : 'บันทึกรหัสผ่านอาจารย์แล้ว'), success: !message });
         if (!message) { setPassword(''); setConfirmation(''); }
       } catch {
-        setFeedback({ message: 'เชื่อมต่อไม่ได้ กรุณาลองใหม่' });
+        setFeedback({ message: 'บันทึกไม่ได้ กรุณาเปิดผ่าน HTTPS หรือ localhost และอนุญาตให้เบราว์เซอร์เก็บข้อมูล' });
       } finally {
         setBusy(false);
       }

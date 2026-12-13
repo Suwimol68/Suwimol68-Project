@@ -1,3 +1,4 @@
+import { demoRequest } from '../demo';
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardList, ChevronRight, Trophy } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
@@ -130,7 +131,7 @@ function Review({topic,result}:{topic:QuizTopic;result:Result}) {
 }
 
 async function loadResult(endpoint: string, options?: RequestInit) {
-  const response = await fetch(endpoint, { cache: 'no-store', ...options });
+  const response = await demoRequest(endpoint, { cache: 'no-store', ...options });
   if (!response.ok) throw new Error('Assessment request failed');
   return (await response.json() as { result: Result | null }).result;
 }

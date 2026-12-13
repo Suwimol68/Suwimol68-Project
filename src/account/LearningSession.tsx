@@ -1,3 +1,4 @@
+import { demoRequest } from '../demo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LearningEvent, SessionInfo } from './learningTypes';
@@ -15,7 +16,7 @@ type Learning = {
 const LearningContext = createContext<Learning | null>(null);
 
 export async function learningGet<T>(endpoint: 'session' | 'me' | 'report', signal: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/learning/${endpoint}`, { cache: 'no-store', signal });
+  const response = await demoRequest(`/api/learning/${endpoint}`, { cache: 'no-store', signal });
   if (!response.ok) throw new Error('Could not load learning records');
   return response.json();
 }
@@ -44,7 +45,7 @@ export function LearningSession({ children }: { children: ReactNode }) {
     try {
       while (queue.current.length) {
         const events = queue.current.slice(0, 20);
-        const response = await fetch('/api/learning/events', {
+        const response = await demoRequest('/api/learning/events', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ learnerId, events }),

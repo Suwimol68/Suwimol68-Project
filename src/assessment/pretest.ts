@@ -1,3 +1,4 @@
+import { demoRequest } from '../demo';
 import { useEffect, useState } from 'react';
 import type { ChapterRoute } from '../model';
 
@@ -21,7 +22,7 @@ export function usePretest(api?: string, learner?: string, mode: 'pre' | 'post' 
   useEffect(() => {
     if (!api || !learner) { setCheck(undefined); return; }
     const controller = new AbortController();
-    fetch('/api/assessment/'+api+'/'+mode, {signal: controller.signal, cache:'no-store'})
+    demoRequest('/api/assessment/'+api+'/'+mode, {signal: controller.signal, cache:'no-store'})
       .then(async response => {
         if (!response.ok) throw Error();
         const data = await response.json();
